@@ -83,6 +83,7 @@ interface CommunityHomeViewProps {
   contributions: Contribution[];
   onNavigateToGaneshotsava: () => void;
   onNavigateToReceipts: () => void;
+  onNavigateToSponsorReceipt?: (eventId?: string) => void;
   isAdmin?: boolean;
   userRole?: UserRole | null;
   userProfile?: UserProfile | null;
@@ -107,6 +108,7 @@ export const CommunityHomeView: React.FC<CommunityHomeViewProps> = ({
   contributions,
   onNavigateToGaneshotsava,
   onNavigateToReceipts,
+  onNavigateToSponsorReceipt,
   isAdmin = false,
   userRole,
   userProfile,
@@ -468,6 +470,7 @@ export const CommunityHomeView: React.FC<CommunityHomeViewProps> = ({
         currentUser={currentUser}
         onNavigateHome={() => handleNavigateTab('home')}
         onRefreshData={refreshAllData}
+        onOpenSponsorReceipt={onNavigateToSponsorReceipt}
         isDark={isDark}
       />
     );
@@ -1748,6 +1751,16 @@ export const CommunityHomeView: React.FC<CommunityHomeViewProps> = ({
                   <span>Committee Admin Portal</span>
                 </button>
               </li>
+              {onNavigateToSponsorReceipt && (
+                <li>
+                  <button
+                    onClick={() => onNavigateToSponsorReceipt()}
+                    className="hover:text-red-600 font-semibold transition-colors cursor-pointer inline-flex items-center gap-1 text-stone-700 dark:text-stone-300 mt-1"
+                  >
+                    <span>Sponsor Receipt Generator</span>
+                  </button>
+                </li>
+              )}
             </ul>
           </div>
         </div>

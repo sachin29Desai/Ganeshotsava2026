@@ -110,6 +110,7 @@ import { AdminAccessGate } from './components/AdminAccessGate';
 import { AdminManagementModal } from './components/AdminManagementModal';
 import { RequestDetailsModal } from './components/RequestDetailsModal';
 import { GaneshaFestivalVideoShowcase } from './components/GaneshaFestivalVideoShowcase';
+import { SponsorReceiptGeneratorView } from './components/SponsorReceiptGeneratorView';
 import {
   getReceiptDocumentTitle,
   getReceiptPdfFilename,
@@ -174,13 +175,27 @@ export function App() {
   // 'homepageindevelop': Eldorado Kannadigara Balaga Celebrations Page ('/homepageindevelop' - Restricted to Admin)
   // 'receipts': Isolated Public Devotee Receipts Search & Download ('/ganeshotsava2026/receipts')
   // 'sevas': Isolated Public Devotee Seva Booking & Offerings Portal ('/ganeshotsava2026/sevas')
-  type AppRoute = 'ganeshotsava' | 'homepageindevelop' | 'receipts' | 'sevas';
+  type AppRoute = 'ganeshotsava' | 'homepageindevelop' | 'receipts' | 'sevas' | 'sponsor-receipt';
 
   const getInitialRoute = (): AppRoute => {
     if (typeof window === 'undefined') return 'ganeshotsava';
     const path = (window.location.pathname || '').toLowerCase().replace(/\/+$/, '');
     const params = new URLSearchParams(window.location.search);
     const hash = window.location.hash.toLowerCase();
+
+    // 0. Event Sponsor Receipt Generator (/sponsor-receipt, /event-receipt, /generate-receipt)
+    if (
+      path === '/sponsor-receipt' ||
+      path === '/sponsor-receipts' ||
+      path.startsWith('/sponsor-receipt/') ||
+      path === '/event-receipt' ||
+      path === '/generate-receipt' ||
+      params.get('view') === 'sponsor-receipt' ||
+      params.has('sponsor-receipt') ||
+      hash === '#sponsor-receipt'
+    ) {
+      return 'sponsor-receipt';
+    }
 
     // 1. Receipts portal check (/receipts, /ganeshotsava2026/receipts)
     if (
@@ -263,6 +278,14 @@ export function App() {
   const navigateToSevas = () => {
     window.history.pushState({}, '', '/ganeshotsavasevas');
     setCurrentRoute('sevas');
+  };
+
+  const navigateToSponsorReceipt = (eventId?: string) => {
+    const target = eventId
+      ? `/sponsor-receipt?event=${encodeURIComponent(eventId)}`
+      : '/sponsor-receipt';
+    window.history.pushState({}, '', target);
+    setCurrentRoute('sponsor-receipt');
   };
 
   useEffect(() => {
@@ -1630,6 +1653,21 @@ export function App() {
     );
   }
 
+  // 0. EVENT SPONSOR RECEIPT GENERATOR ('/sponsor-receipt')
+  if (currentRoute === 'sponsor-receipt') {
+    const pathParts = (window.location.pathname || '').split('/sponsor-receipt/');
+    const pathEventId = pathParts.length > 1 ? decodeURIComponent(pathParts[1].replace(/\/+$/, '')) : undefined;
+    return (
+      <SponsorReceiptGeneratorView
+        initialEventId={pathEventId}
+        onNavigateHome={() => {
+          window.history.pushState({}, '', '/');
+          setCurrentRoute('homepageindevelop');
+        }}
+      />
+    );
+  }
+
   // 3. ELDORADO KANNADIGARA BALAGA SOCIETY HOME PAGE ('/')
   if (currentRoute === 'homepageindevelop') {
     return (
@@ -1638,6 +1676,7 @@ export function App() {
         contributions={contributions}
         onNavigateToGaneshotsava={navigateToGaneshotsava}
         onNavigateToReceipts={navigateToReceipts}
+        onNavigateToSponsorReceipt={navigateToSponsorReceipt}
         isAdmin={isAdmin}
         userRole={userRole}
         userProfile={userProfile}

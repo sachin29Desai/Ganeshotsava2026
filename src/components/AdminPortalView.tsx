@@ -24,7 +24,8 @@ import {
   ExternalLink,
   UploadCloud,
   Loader2,
-  Database
+  Database,
+  FileText
 } from 'lucide-react';
 import { CommunityEvent, CommitteeMember, GalleryPhoto, AnnouncementItem } from '../data/communityData';
 import { getStoredEvents, saveStoredEvents } from '../utils/eventUtils';
@@ -62,6 +63,7 @@ interface AdminPortalViewProps {
   currentUser: User | null;
   onNavigateHome: () => void;
   onRefreshData: () => void;
+  onOpenSponsorReceipt?: (eventId?: string) => void;
   isDark?: boolean;
 }
 
@@ -69,6 +71,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
   currentUser,
   onNavigateHome,
   onRefreshData,
+  onOpenSponsorReceipt,
   isDark = false
 }) => {
   const [activeTab, setActiveTab] = useState<'events' | 'photos' | 'team' | 'announcements' | 'form-links'>('events');
@@ -725,6 +728,17 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               )}
               <span>{isSavingAll ? 'Saving to Database...' : 'Save All Changes to Database'}</span>
             </button>
+
+            {onOpenSponsorReceipt && (
+              <button
+                onClick={() => onOpenSponsorReceipt()}
+                className="px-3.5 py-2 rounded-xl border border-amber-400/70 bg-amber-50 dark:bg-stone-800 text-xs font-bold text-stone-900 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-stone-700 transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                title="Open Configurable Event Sponsor Receipt PDF Generator"
+              >
+                <FileText className="w-3.5 h-3.5 text-red-600 dark:text-amber-400" />
+                <span>Sponsor Receipts</span>
+              </button>
+            )}
 
             <button
               onClick={onNavigateHome}

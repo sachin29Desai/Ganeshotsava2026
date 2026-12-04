@@ -22,6 +22,7 @@ import {
   BALAGA_PERMANENT_DETAILS,
   DEFAULT_RAJYOTSAVA_CONFIG,
   PAYMENT_MODES,
+  SIGNATORY_ROLES,
   SPONSORSHIP_TIERS,
   SponsorEventConfig,
   SponsorReceiptEntry,
@@ -127,29 +128,18 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
   const [newEventDates, setNewEventDates] = useState('');
   const [newEventVenue, setNewEventVenue] = useState('Grand Amphitheatre & Plaza, Brigade El Dorado');
 
-  // Sponsor form fields
+  // Streamlined Sponsor Receipt fields (Receipt No, Date, Sponsor Name, Payment Mode, Amount)
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [receiptNo, setReceiptNo] = useState<string>(() =>
     getNextReceiptNumber(activeEvent, getStoredSponsorReceipts())
   );
   const [receiptDate, setReceiptDate] = useState<string>(today());
   const [sponsorName, setSponsorName] = useState<string>('');
-  const [contactPerson, setContactPerson] = useState<string>('');
-  const [phone, setPhone] = useState<string>('');
-  const [email, setEmail] = useState<string>('');
-  const [addressOrTaxId, setAddressOrTaxId] = useState<string>('');
   const [sponsorshipTier, setSponsorshipTier] = useState<string>('Gold Sponsor');
-  const [customTier, setCustomTier] = useState<string>('');
-  const [particulars, setParticulars] = useState<string>(
-    'Event Sponsorship Contribution — Banner Branding, Stage Acknowledgement & Community Partnership'
-  );
+  const [customSponsorType, setCustomSponsorType] = useState<string>('');
   const [amountInput, setAmountInput] = useState<string>('25000');
   const [paymentMode, setPaymentMode] = useState<string>('UPI');
-  const [transactionRef, setTransactionRef] = useState<string>('');
-  const [paymentStatus, setPaymentStatus] = useState<SponsorReceiptEntry['paymentStatus']>(
-    'Received in Full'
-  );
-  const [remarks, setRemarks] = useState<string>('');
+  const [transactionDetails, setTransactionDetails] = useState<string>('');
 
   // UI feedback states
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
@@ -183,10 +173,16 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
     return Number.isFinite(cleaned) && cleaned >= 0 ? cleaned : 0;
   }, [amountInput]);
 
-  const resolvedTier = sponsorshipTier === 'Custom' ? (customTier.trim() || 'Event Sponsor') : sponsorshipTier;
-
   const websiteUrl = BALAGA_PERMANENT_DETAILS.getWebsiteUrl();
   const shareableReceiptUrl = `${websiteUrl}/sponsor-receipt?event=${encodeURIComponent(activeEvent.id)}`;
+
+  const resolvedSignatoryRole =
+    activeEvent.signatoryRole || activeEvent.signatoryTitle || 'Treasurer';
+  const resolvedSignatoryName = (activeEvent.signatoryName || '').trim();
+  const resolvedSponsorType =
+    sponsorshipTier === 'Custom'
+      ? customSponsorType.trim() || 'Event Sponsor'
+      : sponsorshipTier;
 
   // Switch active event & update default receipt number if not editing a saved receipt
   const handleSelectEvent = (eventId: string) => {
@@ -256,9 +252,13 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
       watermarkOpacity: 0.08,
       appreciationNote:
         'We sincerely thank you for your generous sponsorship and partnership in making this community celebration a memorable success at Brigade El Dorado.',
-      signatoryTitle: 'Authorized Signatory',
-      signatorySubtitle: 'Organizing Committee — El Dorado Kannadigara Balaga',
-      documentLabel: 'OFFICIAL SPONSORSHIP RECEIPT'
+      signatoryRole: 'Treasurer',
+      signatoryName: '',
+      signatoryTitle: 'Treasurer',
+      signatorySubtitle: 'El Dorado Kannadigara Balaga',
+      documentLabel: 'OFFICIAL SPONSORSHIP RECEIPT',
+      showTransactionDetails: true,
+      transactionDetailsLabel: 'Transaction Details / ID'
     };
 
     const nextConfigs = [created, ...eventConfigs];
@@ -308,17 +308,10 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
     receiptNo: receiptNo.trim() || getNextReceiptNumber(activeEvent, receiptHistory),
     receiptDate: receiptDate || today(),
     sponsorName: sponsorName.trim(),
-    contactPerson: contactPerson.trim(),
-    phone: phone.trim(),
-    email: email.trim(),
-    addressOrTaxId: addressOrTaxId.trim(),
-    sponsorshipTier: resolvedTier,
-    particulars: particulars.trim(),
+    sponsorshipTier: resolvedSponsorType,
     amount: numericAmount,
     paymentMode,
-    transactionRef: transactionRef.trim(),
-    paymentStatus,
-    remarks: remarks.trim(),
+    transactionDetails: transactionDetails.trim(),
     createdAt: new Date().toISOString()
   });
 
@@ -338,7 +331,7 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
 
   const handleGeneratePdf = async () => {
     if (!sponsorName.trim()) {
-      showToast('Enter the Sponsor / Organization Name before generating the PDF.', 'error');
+      showToast('Enter the Sponsor Name before generating the PDF.', 'error');
       setActiveTab('sponsor');
       return;
     }
@@ -381,20 +374,11 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
     setReceiptNo(nextNo);
     setReceiptDate(today());
     setSponsorName('');
-    setContactPerson('');
-    setPhone('');
-    setEmail('');
-    setAddressOrTaxId('');
     setSponsorshipTier('Gold Sponsor');
-    setCustomTier('');
-    setParticulars(
-      'Event Sponsorship Contribution — Banner Branding, Stage Acknowledgement & Community Partnership'
-    );
+    setCustomSponsorType('');
     setAmountInput('');
     setPaymentMode('UPI');
-    setTransactionRef('');
-    setPaymentStatus('Received in Full');
-    setRemarks('');
+    setTransactionDetails('');
     setActiveTab('sponsor');
     showToast(`Form ready for next sponsor (${nextNo}).`);
   };
@@ -404,23 +388,17 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
     setReceiptNo(entry.receiptNo);
     setReceiptDate(entry.receiptDate);
     setSponsorName(entry.sponsorName);
-    setContactPerson(entry.contactPerson);
-    setPhone(entry.phone);
-    setEmail(entry.email);
-    setAddressOrTaxId(entry.addressOrTaxId);
-    if (SPONSORSHIP_TIERS.includes(entry.sponsorshipTier)) {
-      setSponsorshipTier(entry.sponsorshipTier);
-      setCustomTier('');
+    const savedTier = entry.sponsorshipTier || 'Gold Sponsor';
+    if (SPONSORSHIP_TIERS.includes(savedTier)) {
+      setSponsorshipTier(savedTier);
+      setCustomSponsorType('');
     } else {
       setSponsorshipTier('Custom');
-      setCustomTier(entry.sponsorshipTier);
+      setCustomSponsorType(savedTier);
     }
-    setParticulars(entry.particulars);
     setAmountInput(String(entry.amount || ''));
     setPaymentMode(entry.paymentMode);
-    setTransactionRef(entry.transactionRef);
-    setPaymentStatus(entry.paymentStatus);
-    setRemarks(entry.remarks);
+    setTransactionDetails(entry.transactionDetails || '');
     setActiveTab('sponsor');
     showToast(`Loaded receipt ${entry.receiptNo} into editor.`);
   };
@@ -461,9 +439,10 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
     return eventReceipts.filter(
       (r) =>
         r.sponsorName.toLowerCase().includes(q) ||
+        (r.sponsorshipTier || '').toLowerCase().includes(q) ||
         r.receiptNo.toLowerCase().includes(q) ||
-        r.sponsorshipTier.toLowerCase().includes(q) ||
-        r.contactPerson.toLowerCase().includes(q)
+        r.paymentMode.toLowerCase().includes(q) ||
+        (r.transactionDetails || '').toLowerCase().includes(q)
     );
   }, [eventReceipts, historyQuery]);
 
@@ -582,7 +561,7 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
               Event Sponsor Receipt Generator
             </h1>
             <p className="text-sm text-stone-600 dark:text-stone-400 max-w-2xl">
-              Configure event details once per celebration while keeping El Dorado Kannadigara Balaga branding, logo, and contacts permanent. Enter sponsor details to preview and generate an official A4 PDF receipt.
+              Configure event details and signatory once per celebration while keeping El Dorado Kannadigara Balaga branding, logo, and contacts permanent. Enter sponsor details to preview and download an official A4 PDF receipt.
             </p>
           </div>
 
@@ -797,7 +776,7 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
               </button>
             </div>
 
-            {/* TAB 1: SPONSOR RECEIPT FIELDS */}
+            {/* TAB 1: STREAMLINED SPONSOR RECEIPT FIELDS */}
             {activeTab === 'sponsor' && (
               <section className="rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-5 sm:p-6 space-y-5">
                 <div className="flex items-center justify-between border-b border-stone-200 dark:border-stone-800 pb-3.5">
@@ -842,9 +821,9 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
                   </div>
                 </div>
 
-                {/* Sponsor Name */}
+                {/* Sponsor Name & Sponsor Type */}
                 <div>
-                  <label className={labelCls}>Sponsor / Company / Brand Name *</label>
+                  <label className={labelCls}>Sponsor Name *</label>
                   <input
                     type="text"
                     value={sponsorName}
@@ -854,58 +833,9 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
                   />
                 </div>
 
-                {/* Contact Person & Phone */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2.5">
                   <div>
-                    <label className={labelCls}>Representative / Contact Person</label>
-                    <input
-                      type="text"
-                      value={contactPerson}
-                      onChange={(e) => setContactPerson(e.target.value)}
-                      placeholder="e.g. Mr. Ramesh Rao"
-                      className={inputCls}
-                    />
-                  </div>
-                  <div>
-                    <label className={labelCls}>Sponsor Phone</label>
-                    <input
-                      type="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="e.g. +91 98450 12345"
-                      className={inputCls}
-                    />
-                  </div>
-                </div>
-
-                {/* Email & Address/GST */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className={labelCls}>Sponsor Email</label>
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="sponsor@company.com"
-                      className={inputCls}
-                    />
-                  </div>
-                  <div>
-                    <label className={labelCls}>Address / GSTIN / PAN (Optional)</label>
-                    <input
-                      type="text"
-                      value={addressOrTaxId}
-                      onChange={(e) => setAddressOrTaxId(e.target.value)}
-                      placeholder="e.g. Bengaluru · GSTIN 29XXXX"
-                      className={inputCls}
-                    />
-                  </div>
-                </div>
-
-                {/* Sponsorship Category & Amount */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-stone-200 dark:border-stone-800">
-                  <div>
-                    <label className={labelCls}>Sponsorship Category</label>
+                    <label className={labelCls}>Sponsor Type *</label>
                     <select
                       value={sponsorshipTier}
                       onChange={(e) => setSponsorshipTier(e.target.value)}
@@ -916,52 +846,27 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
                           {tier}
                         </option>
                       ))}
-                      <option value="Custom">Custom Category...</option>
+                      <option value="Custom">Other / Custom Sponsor Type</option>
                     </select>
                   </div>
-                  <div>
-                    <label className={labelCls}>Sponsorship Amount (₹) *</label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={amountInput}
-                      onChange={(e) => setAmountInput(e.target.value)}
-                      placeholder="25000"
-                      className={`${inputCls} font-mono tabular-nums font-semibold`}
-                    />
-                  </div>
+                  {sponsorshipTier === 'Custom' && (
+                    <div>
+                      <label className={labelCls}>Custom Sponsor Type</label>
+                      <input
+                        type="text"
+                        value={customSponsorType}
+                        onChange={(e) => setCustomSponsorType(e.target.value)}
+                        placeholder="e.g. Cultural Program Sponsor / Stage Partner"
+                        className={inputCls}
+                      />
+                    </div>
+                  )}
                 </div>
 
-                {sponsorshipTier === 'Custom' && (
-                  <div>
-                    <label className={labelCls}>Custom Sponsorship Category</label>
-                    <input
-                      type="text"
-                      value={customTier}
-                      onChange={(e) => setCustomTier(e.target.value)}
-                      placeholder="e.g. Principal Cultural Partner"
-                      className={inputCls}
-                    />
-                  </div>
-                )}
-
-                {/* Particulars / Deliverables */}
-                <div>
-                  <label className={labelCls}>Sponsorship Particulars &amp; Deliverables</label>
-                  <textarea
-                    rows={2}
-                    value={particulars}
-                    onChange={(e) => setParticulars(e.target.value)}
-                    placeholder="Banner display, canopy stall, stage mention, brochure ad..."
-                    className={inputCls}
-                  />
-                </div>
-
-                {/* Payment Mode, Reference & Status */}
+                {/* Payment Mode & Amount */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className={labelCls}>Payment Mode</label>
+                    <label className={labelCls}>Payment Mode *</label>
                     <select
                       value={paymentMode}
                       onChange={(e) => setPaymentMode(e.target.value)}
@@ -975,41 +880,93 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
                     </select>
                   </div>
                   <div>
-                    <label className={labelCls}>Payment Status</label>
-                    <select
-                      value={paymentStatus}
-                      onChange={(e) =>
-                        setPaymentStatus(e.target.value as SponsorReceiptEntry['paymentStatus'])
-                      }
-                      className={inputCls}
-                    >
-                      <option value="Received in Full">Received in Full</option>
-                      <option value="Advance Received">Advance Received</option>
-                      <option value="Committed / Invoice">Committed / Invoice</option>
-                    </select>
+                    <label className={labelCls}>Amount Received (₹) *</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={amountInput}
+                      onChange={(e) => setAmountInput(e.target.value)}
+                      placeholder="25000"
+                      className={`${inputCls} font-mono tabular-nums font-semibold`}
+                    />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className={labelCls}>Transaction / UTR / Cheque No.</label>
-                    <input
-                      type="text"
-                      value={transactionRef}
-                      onChange={(e) => setTransactionRef(e.target.value)}
-                      placeholder="e.g. UTR42901847123"
-                      className={`${inputCls} font-mono`}
-                    />
+                {numericAmount > 0 && (
+                  <div className="rounded-lg bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700 px-3.5 py-2.5 text-xs">
+                    <span className="text-stone-500 dark:text-stone-400">Amount in Words: </span>
+                    <span className="font-serif italic font-semibold text-stone-800 dark:text-stone-200">
+                      {numWords(numericAmount)}
+                    </span>
                   </div>
-                  <div>
-                    <label className={labelCls}>Additional Remarks (Optional)</label>
-                    <input
-                      type="text"
-                      value={remarks}
-                      onChange={(e) => setRemarks(e.target.value)}
-                      placeholder="e.g. Includes 10x10 canopy stall"
-                      className={inputCls}
-                    />
+                )}
+
+                {/* Configurable Transaction Details / ID */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">
+                      {activeEvent.transactionDetailsLabel || 'Transaction Details / ID'}
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 text-[11px] text-stone-500 dark:text-stone-400 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={activeEvent.showTransactionDetails !== false}
+                        onChange={(e) =>
+                          updateActiveEventField('showTransactionDetails', e.target.checked)
+                        }
+                        className="rounded border-stone-300 text-[#991B1B] focus:ring-[#991B1B]"
+                      />
+                      <span>Show on receipt</span>
+                    </label>
+                  </div>
+                  <input
+                    type="text"
+                    value={transactionDetails}
+                    onChange={(e) => setTransactionDetails(e.target.value)}
+                    disabled={activeEvent.showTransactionDetails === false}
+                    placeholder="e.g. UPI Ref / UTR No. / Cheque No."
+                    className={`${inputCls} font-mono disabled:opacity-50`}
+                  />
+                </div>
+
+                {/* Quick Signatory Selector (Synced with Event Config) */}
+                <div className="pt-4 border-t border-stone-200 dark:border-stone-800 space-y-3">
+                  <div className="text-xs font-semibold text-stone-800 dark:text-stone-200">
+                    Authorized Signature
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className={labelCls}>Signatory Role</label>
+                      <select
+                        value={
+                          SIGNATORY_ROLES.includes(resolvedSignatoryRole)
+                            ? resolvedSignatoryRole
+                            : 'Treasurer'
+                        }
+                        onChange={(e) => {
+                          updateActiveEventField('signatoryRole', e.target.value);
+                          updateActiveEventField('signatoryTitle', e.target.value);
+                        }}
+                        className={inputCls}
+                      >
+                        {SIGNATORY_ROLES.map((role) => (
+                          <option key={role} value={role}>
+                            {role}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelCls}>Signature</label>
+                      <input
+                        type="text"
+                        value={activeEvent.signatoryName || ''}
+                        onChange={(e) => updateActiveEventField('signatoryName', e.target.value)}
+                        placeholder="Enter signature text (e.g. Pradeep Gowda)"
+                        className={inputCls}
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -1150,25 +1107,88 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className={labelCls}>Signatory Label</label>
-                      <input
-                        type="text"
-                        value={activeEvent.signatoryTitle}
-                        onChange={(e) => updateActiveEventField('signatoryTitle', e.target.value)}
-                        className={inputCls}
-                      />
+                  {/* Configurable Signature Options */}
+                  <div className="pt-4 border-t border-stone-200 dark:border-stone-800 space-y-3">
+                    <div className="text-xs font-semibold text-stone-800 dark:text-stone-200">
+                      Signature Configuration
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className={labelCls}>Signatory Role</label>
+                        <select
+                          value={
+                            SIGNATORY_ROLES.includes(resolvedSignatoryRole)
+                              ? resolvedSignatoryRole
+                              : 'Treasurer'
+                          }
+                          onChange={(e) => {
+                            updateActiveEventField('signatoryRole', e.target.value);
+                            updateActiveEventField('signatoryTitle', e.target.value);
+                          }}
+                          className={inputCls}
+                        >
+                          {SIGNATORY_ROLES.map((role) => (
+                            <option key={role} value={role}>
+                              {role}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className={labelCls}>Signature</label>
+                        <input
+                          type="text"
+                          value={activeEvent.signatoryName || ''}
+                          onChange={(e) => updateActiveEventField('signatoryName', e.target.value)}
+                          placeholder="Enter signature text (e.g. Pradeep Gowda)"
+                          className={inputCls}
+                        />
+                      </div>
                     </div>
                     <div>
-                      <label className={labelCls}>Signatory Committee Subtitle</label>
+                      <label className={labelCls}>Signatory Organization Subtitle</label>
                       <input
                         type="text"
                         value={activeEvent.signatorySubtitle}
                         onChange={(e) => updateActiveEventField('signatorySubtitle', e.target.value)}
+                        placeholder="El Dorado Kannadigara Balaga"
                         className={inputCls}
                       />
                     </div>
+                  </div>
+
+                  {/* Configurable Transaction Details / ID Settings */}
+                  <div className="pt-4 border-t border-stone-200 dark:border-stone-800 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-stone-800 dark:text-stone-200">
+                        Transaction Details / ID Field
+                      </span>
+                      <label className="inline-flex items-center gap-2 text-xs text-stone-600 dark:text-stone-400 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={activeEvent.showTransactionDetails !== false}
+                          onChange={(e) =>
+                            updateActiveEventField('showTransactionDetails', e.target.checked)
+                          }
+                          className="rounded border-stone-300 text-[#991B1B] focus:ring-[#991B1B]"
+                        />
+                        <span>Display on receipt</span>
+                      </label>
+                    </div>
+                    {activeEvent.showTransactionDetails !== false && (
+                      <div>
+                        <label className={labelCls}>Field Label on Receipt</label>
+                        <input
+                          type="text"
+                          value={activeEvent.transactionDetailsLabel || 'Transaction Details / ID'}
+                          onChange={(e) =>
+                            updateActiveEventField('transactionDetailsLabel', e.target.value)
+                          }
+                          placeholder="e.g. Transaction Details / ID or UTR / UPI Ref No."
+                          className={inputCls}
+                        />
+                      </div>
+                    )}
                   </div>
 
                   {/* Event Poster & Watermark Controls */}
@@ -1282,14 +1302,6 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
                         {BALAGA_PERMANENT_DETAILS.email}
                       </dd>
                     </div>
-                    <div className="py-2 flex justify-between gap-4">
-                      <dt className="text-stone-500 dark:text-stone-400">Contacts</dt>
-                      <dd className="text-right text-stone-700 dark:text-stone-300 max-w-[68%]">
-                        {BALAGA_PERMANENT_DETAILS.contacts
-                          .map((c) => `${c.name} (${c.phone})`)
-                          .join(' · ')}
-                      </dd>
-                    </div>
                   </dl>
                 </section>
               </div>
@@ -1324,7 +1336,7 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
                     type="search"
                     value={historyQuery}
                     onChange={(e) => setHistoryQuery(e.target.value)}
-                    placeholder="Filter by sponsor name, receipt no, or category..."
+                    placeholder="Filter by sponsor name, receipt no, or payment mode..."
                     className={inputCls}
                   />
                 )}
@@ -1352,14 +1364,18 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
                             </span>
                             <span aria-hidden="true">·</span>
                             <span>{fmtDate(item.receiptDate)}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{item.sponsorshipTier}</span>
                           </div>
                           <p className="text-sm font-semibold text-stone-900 dark:text-stone-100 truncate">
                             {item.sponsorName}
+                            {item.sponsorshipTier ? (
+                              <span className="ml-2 text-xs font-medium text-[#991B1B] dark:text-amber-400">
+                                ({item.sponsorshipTier})
+                              </span>
+                            ) : null}
                           </p>
                           <p className="text-xs text-stone-500 dark:text-stone-400 font-mono tabular-nums">
-                            ₹ {fmt(item.amount)} · {item.paymentMode} · {item.paymentStatus}
+                            ₹ {fmt(item.amount)} · {item.paymentMode}
+                            {item.transactionDetails ? ` · ${item.transactionDetails}` : ''}
                           </p>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
@@ -1429,12 +1445,12 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
                     </div>
                   )}
 
-                  {/* Receipt Foreground Content */}
-                  <div className="relative z-10 px-5 sm:px-8 py-5 sm:py-6 space-y-5">
+                  {/* Receipt Foreground Content — Proportioned cleanly for single-page A4 print & PDF */}
+                  <div className="relative z-10 px-5 sm:px-7 py-4 sm:py-5 space-y-4">
                     {/* 1. PERMANENT BALAGA HEADER + LOGO + KANNADA RAJYOTSAVA POSTER */}
-                    <div className="flex items-center justify-between gap-3 sm:gap-5 pb-4 border-b-2 border-[#991B1B]">
+                    <div className="flex items-center justify-between gap-3 sm:gap-4 pb-3.5 border-b-2 border-[#991B1B]">
                       {/* Permanent Balaga Logo */}
-                      <div className="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-lg overflow-hidden border border-[#D97706]/70 bg-amber-50 flex items-center justify-center">
+                      <div className="w-[76px] h-[76px] sm:w-[88px] sm:h-[88px] shrink-0 rounded-lg overflow-hidden border border-[#D97706]/70 bg-amber-50 flex items-center justify-center">
                         {!logoError ? (
                           <img
                             src={BALAGA_PERMANENT_DETAILS.logoUrl}
@@ -1452,25 +1468,22 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
 
                       {/* Permanent Balaga Center Wordmark & Address */}
                       <div className="flex-1 text-center space-y-0.5 min-w-0">
-                        <p className="text-[10px] sm:text-[11px] font-semibold tracking-wide text-[#B45309]">
+                        <p className="text-[11px] font-semibold tracking-wide text-[#B45309]">
                           {BALAGA_PERMANENT_DETAILS.mottoKn}
                         </p>
-                        <p className="text-xs sm:text-sm font-bold text-[#991B1B] tracking-normal">
+                        <p className="text-xs sm:text-[13.5px] font-bold text-[#991B1B] tracking-normal">
                           {BALAGA_PERMANENT_DETAILS.nameKn}
                         </p>
-                        <h2 className="text-lg sm:text-[22px] font-serif font-black text-[#1C1917] tracking-tight leading-tight">
+                        <h2 className="text-lg sm:text-[21px] font-serif font-black text-[#1C1917] tracking-tight leading-tight">
                           {BALAGA_PERMANENT_DETAILS.nameEn}
                         </h2>
-                        <p className="text-[10px] sm:text-[11px] text-stone-600 leading-snug pt-0.5">
+                        <p className="text-[10.5px] sm:text-[11px] text-stone-600 leading-snug pt-0.5">
                           {BALAGA_PERMANENT_DETAILS.address}
-                        </p>
-                        <p className="text-[10px] text-stone-500 font-mono truncate">
-                          {BALAGA_PERMANENT_DETAILS.email} · {websiteUrl.replace(/^https?:\/\//, '')}
                         </p>
                       </div>
 
                       {/* Configurable Event Poster / Kannada Rajyotsava Poster */}
-                      <div className="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-lg overflow-hidden border border-stone-200 bg-[#FFFDF8] p-1 flex items-center justify-center">
+                      <div className="w-[76px] h-[76px] sm:w-[88px] sm:h-[88px] shrink-0 rounded-lg overflow-hidden border border-stone-200 bg-[#FFFDF8] p-1 flex items-center justify-center">
                         {activeEvent.posterImage && !posterError ? (
                           <img
                             src={activeEvent.posterImage}
@@ -1488,211 +1501,117 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
                     </div>
 
                     {/* 2. CONFIGURABLE EVENT BANNER */}
-                    <div className="bg-[#FAF6EE] border border-[#E7DCC8] px-4 py-3.5 text-center space-y-1">
-                      <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#991B1B]">
+                    <div className="bg-[#FAF6EE] border border-[#E7DCC8] px-4 py-3 text-center space-y-1">
+                      <p className="text-[10.5px] font-bold uppercase tracking-[0.18em] text-[#991B1B]">
                         {activeEvent.documentLabel || 'OFFICIAL SPONSORSHIP RECEIPT'}
                       </p>
-                      <h3 className="text-lg sm:text-xl font-serif font-bold text-stone-900 leading-snug">
+                      <h3 className="text-lg sm:text-[19px] font-serif font-bold text-stone-900 leading-snug">
                         {activeEvent.eventNameEn}
                         {activeEvent.eventNameKn ? (
-                          <span className="block sm:inline sm:ml-2 text-sm sm:text-base font-semibold text-[#991B1B]">
+                          <span className="block sm:inline sm:ml-2 text-sm sm:text-[15px] font-semibold text-[#991B1B]">
                             ({activeEvent.eventNameKn})
                           </span>
                         ) : null}
                       </h3>
-                      {activeEvent.tagline && (
-                        <p className="text-[11px] italic text-stone-600">{activeEvent.tagline}</p>
-                      )}
-                      <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5 pt-1 text-[11px] font-medium text-stone-700">
+                      <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5 pt-0.5 text-[11.5px] font-medium text-stone-700">
                         <span>{activeEvent.eventDates}</span>
                         <span aria-hidden="true" className="text-[#D97706]">·</span>
                         <span>{activeEvent.venue}</span>
                       </div>
                     </div>
 
-                    {/* 3. RECEIPT METADATA STRIP */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 border border-stone-200 divide-y sm:divide-y-0 sm:divide-x divide-stone-200 text-xs">
-                      <div className="px-3 py-2.5">
-                        <div className="text-[10px] uppercase tracking-wider text-stone-500 font-medium">
+                    {/* 3. RECEIPT METADATA STRIP — Receipt No. & Date Only */}
+                    <div className="grid grid-cols-2 border border-stone-200 divide-x divide-stone-200">
+                      <div className="px-4 py-2">
+                        <div className="text-[10.5px] uppercase tracking-wider text-stone-500 font-semibold">
                           Receipt No.
                         </div>
-                        <div className="font-mono font-bold text-[#991B1B] mt-0.5 tabular-nums">
+                        <div className="font-mono font-bold text-sm text-[#991B1B] mt-0.5 tabular-nums">
                           {receiptNo || 'EKB-SP-001'}
                         </div>
                       </div>
-                      <div className="px-3 py-2.5">
-                        <div className="text-[10px] uppercase tracking-wider text-stone-500 font-medium">
+                      <div className="px-4 py-2 text-right">
+                        <div className="text-[10.5px] uppercase tracking-wider text-stone-500 font-semibold">
                           Date
                         </div>
-                        <div className="font-semibold text-stone-900 mt-0.5 tabular-nums">
+                        <div className="font-semibold text-sm text-stone-900 mt-0.5 tabular-nums">
                           {fmtDate(receiptDate || today())}
-                        </div>
-                      </div>
-                      <div className="px-3 py-2.5">
-                        <div className="text-[10px] uppercase tracking-wider text-stone-500 font-medium">
-                          Sponsorship Tier
-                        </div>
-                        <div className="font-semibold text-stone-900 mt-0.5 truncate">
-                          {resolvedTier}
-                        </div>
-                      </div>
-                      <div className="px-3 py-2.5">
-                        <div className="text-[10px] uppercase tracking-wider text-stone-500 font-medium">
-                          Status
-                        </div>
-                        <div className="font-semibold text-stone-900 mt-0.5">
-                          {paymentStatus}
                         </div>
                       </div>
                     </div>
 
-                    {/* 4. SPONSOR PARTICULARS DEFINITION LIST */}
-                    <div className="space-y-2.5">
-                      <h4 className="text-[11px] font-bold uppercase tracking-widest text-stone-500">
-                        Sponsor Particulars
-                      </h4>
-                      <dl className="divide-y divide-stone-200 border-y border-stone-200 text-xs sm:text-[13px]">
-                        <div className="py-2.5 grid grid-cols-12 gap-2">
-                          <dt className="col-span-4 text-stone-500 font-medium">
-                            Received From
+                    {/* 4. SPONSOR PARTICULARS (Sponsor Name, Sponsor Type, Payment Mode, Transaction Details, Amount) */}
+                    <div>
+                      <dl className="divide-y divide-stone-200 border border-stone-200 text-xs sm:text-[13.5px]">
+                        <div className="px-4 py-2.5 grid grid-cols-12 gap-3 items-baseline">
+                          <dt className="col-span-4 text-stone-600 font-semibold uppercase tracking-wider text-[10.5px]">
+                            Sponsor Name
                           </dt>
-                          <dd className="col-span-8 font-serif font-bold text-base text-stone-900">
+                          <dd className="col-span-8 font-serif font-bold text-base sm:text-[17px] text-stone-900 leading-snug">
                             {sponsorName.trim() || 'Sponsor / Organization Name'}
                           </dd>
                         </div>
 
-                        {contactPerson.trim() && (
-                          <div className="py-2 grid grid-cols-12 gap-2">
-                            <dt className="col-span-4 text-stone-500 font-medium">
-                              Contact Person
+                        <div className="px-4 py-2.5 grid grid-cols-12 gap-3 items-baseline">
+                          <dt className="col-span-4 text-stone-600 font-semibold uppercase tracking-wider text-[10.5px]">
+                            Sponsor Type
+                          </dt>
+                          <dd className="col-span-8 font-semibold text-[#991B1B]">
+                            {resolvedSponsorType}
+                          </dd>
+                        </div>
+
+                        <div className="px-4 py-2.5 grid grid-cols-12 gap-3 items-baseline">
+                          <dt className="col-span-4 text-stone-600 font-semibold uppercase tracking-wider text-[10.5px]">
+                            Payment Mode
+                          </dt>
+                          <dd className="col-span-8 font-semibold text-stone-900">
+                            {paymentMode}
+                          </dd>
+                        </div>
+
+                        {activeEvent.showTransactionDetails !== false && (
+                          <div className="px-4 py-2.5 grid grid-cols-12 gap-3 items-baseline">
+                            <dt className="col-span-4 text-stone-600 font-semibold uppercase tracking-wider text-[10.5px]">
+                              {activeEvent.transactionDetailsLabel || 'Transaction Details / ID'}
                             </dt>
-                            <dd className="col-span-8 font-semibold text-stone-800">
-                              {contactPerson.trim()}
+                            <dd className="col-span-8 font-mono font-medium text-stone-900 break-all">
+                              {transactionDetails.trim() || '—'}
                             </dd>
                           </div>
                         )}
 
-                        {(phone.trim() || email.trim()) && (
-                          <div className="py-2 grid grid-cols-12 gap-2">
-                            <dt className="col-span-4 text-stone-500 font-medium">
-                              Contact Details
-                            </dt>
-                            <dd className="col-span-8 text-stone-800">
-                              {[phone.trim(), email.trim()].filter(Boolean).join(' · ')}
-                            </dd>
-                          </div>
-                        )}
-
-                        {addressOrTaxId.trim() && (
-                          <div className="py-2 grid grid-cols-12 gap-2">
-                            <dt className="col-span-4 text-stone-500 font-medium">
-                              Address / Tax ID
-                            </dt>
-                            <dd className="col-span-8 text-stone-800">
-                              {addressOrTaxId.trim()}
-                            </dd>
-                          </div>
-                        )}
+                        <div className="px-4 py-3 grid grid-cols-12 gap-3 items-center bg-[#FAF6EE]">
+                          <dt className="col-span-4 text-stone-700 font-bold uppercase tracking-wider text-[10.5px]">
+                            Amount Received
+                          </dt>
+                          <dd className="col-span-8 space-y-0.5">
+                            <div className="font-mono font-bold text-xl sm:text-[22px] text-[#991B1B] tabular-nums leading-tight">
+                              {numericAmount > 0 ? `₹ ${fmt(numericAmount)}/-` : 'In-Kind Support'}
+                            </div>
+                            {numericAmount > 0 && (
+                              <div className="font-serif italic text-xs sm:text-[13px] font-semibold text-stone-700 leading-snug">
+                                {numWords(numericAmount)}
+                              </div>
+                            )}
+                          </dd>
+                        </div>
                       </dl>
                     </div>
 
-                    {/* 5. CONTRIBUTION LEDGER TABLE */}
-                    <div className="space-y-2">
-                      <table className="w-full text-left border-collapse text-xs">
-                        <thead>
-                          <tr className="bg-[#991B1B] text-white">
-                            <th className="py-2.5 px-3 font-semibold uppercase tracking-wider text-[10px] w-10">
-                              #
-                            </th>
-                            <th className="py-2.5 px-3 font-semibold uppercase tracking-wider text-[10px]">
-                              Sponsorship Particulars &amp; Deliverables
-                            </th>
-                            <th className="py-2.5 px-3 font-semibold uppercase tracking-wider text-[10px] w-36">
-                              Payment Mode
-                            </th>
-                            <th className="py-2.5 px-3 font-semibold uppercase tracking-wider text-[10px] text-right w-32">
-                              Amount (₹)
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          <tr className="border-b border-stone-200 align-top">
-                            <td className="py-3 px-3 font-mono text-stone-600 tabular-nums">01</td>
-                            <td className="py-3 px-3 space-y-1">
-                              <div className="font-semibold text-stone-900">
-                                {resolvedTier} — {activeEvent.eventNameEn}
-                              </div>
-                              {particulars.trim() && (
-                                <p className="text-[11px] text-stone-600 leading-relaxed whitespace-pre-line">
-                                  {particulars.trim()}
-                                </p>
-                              )}
-                              {remarks.trim() && (
-                                <p className="text-[11px] italic text-stone-500 pt-0.5">
-                                  Note: {remarks.trim()}
-                                </p>
-                              )}
-                            </td>
-                            <td className="py-3 px-3 text-stone-800 space-y-0.5">
-                              <div className="font-semibold">{paymentMode}</div>
-                              {transactionRef.trim() && (
-                                <div className="font-mono text-[10px] text-stone-500 break-all">
-                                  Ref: {transactionRef.trim()}
-                                </div>
-                              )}
-                            </td>
-                            <td className="py-3 px-3 text-right font-mono font-bold text-sm text-stone-900 tabular-nums whitespace-nowrap">
-                              {numericAmount > 0 ? `₹ ${fmt(numericAmount)}` : 'In-Kind'}
-                            </td>
-                          </tr>
-                        </tbody>
-                        <tfoot>
-                          <tr className="bg-[#FAF6EE] border-t-2 border-[#991B1B]">
-                            <td colSpan={3} className="py-2.5 px-3 font-bold text-stone-900 text-xs uppercase tracking-wider">
-                              Total Sponsorship Contribution
-                            </td>
-                            <td className="py-2.5 px-3 text-right font-mono font-bold text-base text-[#991B1B] tabular-nums whitespace-nowrap">
-                              {numericAmount > 0 ? `₹ ${fmt(numericAmount)}` : 'In-Kind'}
-                            </td>
-                          </tr>
-                        </tfoot>
-                      </table>
-
-                      {numericAmount > 0 && (
-                        <div className="flex justify-between items-baseline gap-4 px-1 text-[11px] text-stone-600">
-                          <span className="uppercase tracking-wider text-[10px] text-stone-500 font-medium">
-                            Amount in Words
-                          </span>
-                          <span className="font-serif italic font-semibold text-stone-800 text-right">
-                            Rupees {numWords(numericAmount)}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* 6. APPRECIATION NOTE */}
+                    {/* 5. APPRECIATION NOTE */}
                     {activeEvent.appreciationNote && (
-                      <div className="border-y border-stone-200 py-3 text-center">
-                        <p className="text-xs font-serif italic text-stone-700 leading-relaxed max-w-xl mx-auto">
+                      <div className="border-y border-stone-200 py-2.5 text-center">
+                        <p className="text-[12px] sm:text-[12.5px] font-serif italic text-stone-700 leading-relaxed max-w-xl mx-auto">
                           “{activeEvent.appreciationNote}”
                         </p>
                       </div>
                     )}
 
-                    {/* 7. PERMANENT BALAGA CONTACTS & AUTHORIZED SIGNATORY */}
+                    {/* 6. ASSOCIATION DECLARATION & CONFIGURABLE AUTHORIZED SIGNATORY */}
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-end pt-1">
-                      <div className="sm:col-span-7 space-y-2 text-[10px] text-stone-600 leading-relaxed">
-                        <div>
-                          <span className="font-bold text-stone-800 uppercase tracking-wider">
-                            Balaga Committee Contacts
-                          </span>
-                          <p className="mt-0.5 text-stone-700 font-medium">
-                            {BALAGA_PERMANENT_DETAILS.contacts
-                              .map((c) => `${c.name}: ${c.phone}`)
-                              .join(' · ')}
-                          </p>
-                        </div>
-                        <p className="text-[9.5px] text-stone-500">
+                      <div className="sm:col-span-7">
+                        <p className="text-[11px] text-stone-600 leading-relaxed">
                           {BALAGA_PERMANENT_DETAILS.declaration}
                         </p>
                       </div>
@@ -1702,27 +1621,31 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
                           className="font-signature text-2xl text-[#991B1B] leading-none mb-1 select-none px-1 whitespace-nowrap"
                           style={{ fontFamily: "'Great Vibes', 'Dancing Script', cursive" }}
                         >
-                          Kannadigara Balaga
+                          {resolvedSignatoryName || 'Kannadigara Balaga'}
                         </div>
                         <div className="w-48 border-t border-stone-800 my-1" />
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-stone-900">
-                          {activeEvent.signatoryTitle || 'Authorized Signatory'}
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-[#991B1B]">
+                          {resolvedSignatoryRole}
                         </div>
-                        <div className="text-[9.5px] text-stone-500">
-                          {activeEvent.signatorySubtitle ||
-                            'Organizing Committee — El Dorado Kannadigara Balaga'}
+                        <div className="text-[10.5px] text-stone-600">
+                          {activeEvent.signatorySubtitle || 'El Dorado Kannadigara Balaga'}
                         </div>
                       </div>
                     </div>
 
                     {/* Permanent Bottom Ceremonial Line */}
-                    <div className="pt-2.5 border-t border-stone-200 flex flex-wrap items-center justify-between gap-2 text-[9.5px] text-stone-500">
-                      <span className="font-semibold text-[#991B1B]">
-                        {BALAGA_PERMANENT_DETAILS.nameKn} · {BALAGA_PERMANENT_DETAILS.establishedKn}
-                      </span>
-                      <span>
-                        {BALAGA_PERMANENT_DETAILS.email} · {BALAGA_PERMANENT_DETAILS.mottoKn}
-                      </span>
+                    <div className="pt-2.5 border-t border-stone-200 space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-stone-600">
+                        <span className="font-semibold text-[#991B1B]">
+                          {BALAGA_PERMANENT_DETAILS.nameKn} · {BALAGA_PERMANENT_DETAILS.establishedKn}
+                        </span>
+                        <span>
+                          {BALAGA_PERMANENT_DETAILS.email} · {BALAGA_PERMANENT_DETAILS.mottoKn}
+                        </span>
+                      </div>
+                      <p className="text-center text-[10.5px] italic text-stone-500 pt-0.5">
+                        Note: This is a computer-generated receipt and does not require a physical signature.
+                      </p>
                     </div>
                   </div>
                 </div>

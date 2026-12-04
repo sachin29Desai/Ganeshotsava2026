@@ -28,7 +28,7 @@ export const BALAGA_PERMANENT_DETAILS = {
     { name: 'Adithya', phone: '9482859947' }
   ],
   declaration:
-    'El Dorado Kannadigara Balaga is a voluntary, non-profit resident community association. All sponsorship contributions are utilized transparently towards organizing community cultural celebrations, stage arrangements, folk performances, and resident hospitality.',
+    'El Dorado Kannadigara Balaga is a voluntary, non-profit resident association. Every sponsorship contribution goes transparently toward community cultural celebrations, live performances, initiatives on social work and civic volunteering.',
   getWebsiteUrl: (): string => {
     if (typeof window !== 'undefined' && window.location?.origin) {
       return window.location.origin;
@@ -53,9 +53,13 @@ export interface SponsorEventConfig {
   showWatermark: boolean;
   watermarkOpacity: number;
   appreciationNote: string;
+  signatoryRole: string;
+  signatoryName: string;
   signatoryTitle: string;
   signatorySubtitle: string;
   documentLabel: string;
+  showTransactionDetails: boolean;
+  transactionDetailsLabel: string;
 }
 
 export interface SponsorReceiptEntry {
@@ -64,17 +68,10 @@ export interface SponsorReceiptEntry {
   receiptNo: string;
   receiptDate: string;
   sponsorName: string;
-  contactPerson: string;
-  phone: string;
-  email: string;
-  addressOrTaxId: string;
-  sponsorshipTier: string;
-  particulars: string;
+  sponsorshipTier?: string;
   amount: number;
   paymentMode: string;
-  transactionRef: string;
-  paymentStatus: 'Received in Full' | 'Advance Received' | 'Committed / Invoice';
-  remarks: string;
+  transactionDetails?: string;
   createdAt: string;
 }
 
@@ -83,11 +80,19 @@ export const SPONSORSHIP_TIERS = [
   'Platinum Sponsor',
   'Gold Sponsor',
   'Silver Sponsor',
-  'Event Co-Sponsor',
-  'Cultural Stage Sponsor',
-  'Stall / Canopy Partner',
-  'Prasadam / Hospitality Sponsor',
-  'Community Well-Wisher'
+  'Associate Sponsor',
+  'Event Partner',
+  'Community Supporter',
+  'In-Kind Sponsor'
+];
+
+export const SIGNATORY_ROLES = [
+  'Treasurer',
+  'Secretary',
+  'President',
+  'Vice President',
+  'Joint Secretary',
+  'Authorized Signatory'
 ];
 
 export const PAYMENT_MODES = [
@@ -101,6 +106,12 @@ export const PAYMENT_MODES = [
 const EVENT_CONFIGS_STORAGE_KEY = 'ekb_sponsor_receipt_event_configs_v1';
 const SPONSOR_RECEIPTS_STORAGE_KEY = 'ekb_sponsor_receipt_entries_v1';
 
+const LEGACY_RAJYOTSAVA_APPRECIATION_NOTE =
+  'We sincerely thank you for your generous sponsorship and partnership in celebrating Kannada language, folk heritage, and community unity at Brigade El Dorado.';
+
+const UPDATED_RAJYOTSAVA_APPRECIATION_NOTE =
+  'We are truly grateful for your generous sponsorship and continued partnership in championing Kannada language, folk heritage, and community unity at Brigade El Dorado.';
+
 export const DEFAULT_RAJYOTSAVA_CONFIG: SponsorEventConfig = {
   id: 'rajyotsava-2026',
   eventNameEn: 'Karnataka Rajyotsava 2026',
@@ -112,11 +123,14 @@ export const DEFAULT_RAJYOTSAVA_CONFIG: SponsorEventConfig = {
   posterImage: BALAGA_PERMANENT_DETAILS.defaultPosterUrl,
   showWatermark: true,
   watermarkOpacity: 0.08,
-  appreciationNote:
-    'We sincerely thank you for your generous sponsorship and partnership in celebrating Kannada language, folk heritage, and community unity at Brigade El Dorado.',
-  signatoryTitle: 'Authorized Signatory',
-  signatorySubtitle: 'Organizing Committee — El Dorado Kannadigara Balaga',
-  documentLabel: 'OFFICIAL SPONSORSHIP RECEIPT'
+  appreciationNote: UPDATED_RAJYOTSAVA_APPRECIATION_NOTE,
+  signatoryRole: 'Treasurer',
+  signatoryName: '',
+  signatoryTitle: 'Treasurer',
+  signatorySubtitle: 'El Dorado Kannadigara Balaga',
+  documentLabel: 'OFFICIAL SPONSORSHIP RECEIPT',
+  showTransactionDetails: true,
+  transactionDetailsLabel: 'Transaction Details / ID'
 };
 
 function buildEventPrefix(title: string, year?: number): string {
@@ -139,7 +153,22 @@ export function getStoredSponsorEventConfigs(): SponsorEventConfig[] {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
+        return parsed.map((item: any) => ({
+          ...DEFAULT_RAJYOTSAVA_CONFIG,
+          ...item,
+          appreciationNote:
+            item.appreciationNote === LEGACY_RAJYOTSAVA_APPRECIATION_NOTE
+              ? UPDATED_RAJYOTSAVA_APPRECIATION_NOTE
+              : item.appreciationNote ?? UPDATED_RAJYOTSAVA_APPRECIATION_NOTE,
+          signatoryRole: item.signatoryRole || item.signatoryTitle || 'Treasurer',
+          signatoryName: typeof item.signatoryName === 'string' ? item.signatoryName : '',
+          showTransactionDetails:
+            typeof item.showTransactionDetails === 'boolean' ? item.showTransactionDetails : true,
+          transactionDetailsLabel:
+            typeof item.transactionDetailsLabel === 'string' && item.transactionDetailsLabel.trim()
+              ? item.transactionDetailsLabel
+              : 'Transaction Details / ID'
+        }));
       }
     }
   } catch (err) {
@@ -168,9 +197,13 @@ export function getStoredSponsorEventConfigs(): SponsorEventConfig[] {
         watermarkOpacity: 0.08,
         appreciationNote:
           'We sincerely thank you for your generous sponsorship and partnership in supporting El Dorado Kannadigara Balaga community celebrations.',
-        signatoryTitle: 'Authorized Signatory',
-        signatorySubtitle: 'Organizing Committee — El Dorado Kannadigara Balaga',
-        documentLabel: 'OFFICIAL SPONSORSHIP RECEIPT'
+        signatoryRole: 'Treasurer',
+        signatoryName: '',
+        signatoryTitle: 'Treasurer',
+        signatorySubtitle: 'El Dorado Kannadigara Balaga',
+        documentLabel: 'OFFICIAL SPONSORSHIP RECEIPT',
+        showTransactionDetails: true,
+        transactionDetailsLabel: 'Transaction Details / ID'
       });
     });
   } catch {
@@ -431,25 +464,26 @@ export function generateSponsorSummaryReportPdf(
   y += 20;
 
   // Table Header
-  const colX = [margin, margin + 28, margin + 78, margin + 112, margin + 138, pageWidth - margin];
+  const colX = [margin, margin + 28, margin + 74, margin + 106, margin + 148, pageWidth - margin];
   const drawTableHeader = (startY: number) => {
     pdf.setFillColor(153, 27, 27);
     pdf.rect(margin, startY, pageWidth - margin * 2, 8, 'F');
     pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(8);
+    pdf.setFontSize(7.5);
     pdf.setTextColor(255, 255, 255);
-    pdf.text('Receipt No', colX[0] + 2, startY + 5.3);
-    pdf.text('Sponsor / Organization', colX[1] + 2, startY + 5.3);
-    pdf.text('Category', colX[2] + 2, startY + 5.3);
-    pdf.text('Mode & Date', colX[3] + 2, startY + 5.3);
-    pdf.text('Amount (INR)', colX[5] - 2, startY + 5.3, { align: 'right' });
+    pdf.text('Receipt No', colX[0] + 1.5, startY + 5.3);
+    pdf.text('Sponsor Name', colX[1] + 1.5, startY + 5.3);
+    pdf.text('Sponsor Type', colX[2] + 1.5, startY + 5.3);
+    pdf.text('Mode / Txn Ref', colX[3] + 1.5, startY + 5.3);
+    pdf.text('Date', colX[4] + 1.5, startY + 5.3);
+    pdf.text('Amount', colX[5] - 1.5, startY + 5.3, { align: 'right' });
     return startY + 8;
   };
 
   y = drawTableHeader(y);
 
   pdf.setFont('helvetica', 'normal');
-  pdf.setFontSize(8);
+  pdf.setFontSize(7.5);
 
   entries.forEach((row, index) => {
     if (y > 268) {
@@ -463,13 +497,18 @@ export function generateSponsorSummaryReportPdf(
       pdf.rect(margin, y, pageWidth - margin * 2, 9, 'F');
     }
 
+    const modeAndTxn = row.transactionDetails?.trim()
+      ? `${row.paymentMode || 'UPI'} (${row.transactionDetails.trim()})`
+      : row.paymentMode || 'UPI';
+
     pdf.setTextColor(28, 25, 23);
-    pdf.text(row.receiptNo.slice(0, 16), colX[0] + 2, y + 5.8);
-    pdf.text((row.sponsorName || '—').slice(0, 28), colX[1] + 2, y + 5.8);
-    pdf.text((row.sponsorshipTier || 'Sponsor').slice(0, 18), colX[2] + 2, y + 5.8);
-    pdf.text(`${(row.paymentMode || 'UPI').slice(0, 10)} · ${fmtDate(row.receiptDate)}`, colX[3] + 2, y + 5.8);
+    pdf.text(row.receiptNo.slice(0, 16), colX[0] + 1.5, y + 5.8);
+    pdf.text((row.sponsorName || '—').slice(0, 24), colX[1] + 1.5, y + 5.8);
+    pdf.text((row.sponsorshipTier || 'Sponsor').slice(0, 18), colX[2] + 1.5, y + 5.8);
+    pdf.text(modeAndTxn.slice(0, 24), colX[3] + 1.5, y + 5.8);
+    pdf.text(fmtDate(row.receiptDate), colX[4] + 1.5, y + 5.8);
     pdf.setFont('helvetica', 'bold');
-    pdf.text(fmt(row.amount), colX[5] - 2, y + 5.8, { align: 'right' });
+    pdf.text(fmt(row.amount), colX[5] - 1.5, y + 5.8, { align: 'right' });
     pdf.setFont('helvetica', 'normal');
 
     pdf.setDrawColor(231, 229, 228);
@@ -478,17 +517,19 @@ export function generateSponsorSummaryReportPdf(
     y += 9;
   });
 
-  // Footer contacts
+  // Footer note
   const footerY = 282;
   pdf.setDrawColor(214, 211, 209);
   pdf.line(margin, footerY - 4, pageWidth - margin, footerY - 4);
-  pdf.setFont('helvetica', 'normal');
+  pdf.setFont('helvetica', 'italic');
   pdf.setFontSize(7.5);
   pdf.setTextColor(120, 113, 108);
-  const contactsLine = BALAGA_PERMANENT_DETAILS.contacts
-    .map((c) => `${c.name}: ${c.phone}`)
-    .join('  |  ');
-  pdf.text(`Committee Contacts: ${contactsLine}`, pageWidth / 2, footerY, { align: 'center' });
+  pdf.text(
+    `Note: Computer-generated report — ${BALAGA_PERMANENT_DETAILS.nameEn} (${BALAGA_PERMANENT_DETAILS.email})`,
+    pageWidth / 2,
+    footerY,
+    { align: 'center' }
+  );
 
   const cleanEvent = eventConfig.eventNameEn.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
   pdf.save(`EKB_${cleanEvent}_Sponsor_Receipts_Report_${today()}.pdf`);

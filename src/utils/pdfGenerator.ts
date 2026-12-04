@@ -276,16 +276,17 @@ export function triggerReceiptDirectPrint(
         <title>${title}</title>
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Great+Vibes&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Playfair+Display:ital,wght@0,600;0,700;0,900;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+        <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Great+Vibes&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;0,900;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
         ${styles}
         <style>
           * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box; }
-          body { margin: 0; padding: 12px; background: #fff !important; font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; }
+          body { margin: 0; padding: 12px; background: #fff !important; font-family: 'Plus Jakarta Sans', 'Noto Sans Kannada', system-ui, -apple-system, sans-serif; }
           .font-serif { font-family: 'Playfair Display', Georgia, serif; }
           .font-mono { font-family: 'JetBrains Mono', monospace; }
           .font-signature { font-family: 'Great Vibes', 'Dancing Script', cursive; }
-          #isolated-receipt-wrapper { max-width: 620px; margin: 0 auto; background: #fff; }
-          @page { size: A4 portrait; margin: 10mm 12mm; }
+          .font-kannada { font-family: 'Noto Sans Kannada', 'Nirmala UI', 'Tunga', system-ui, sans-serif !important; letter-spacing: 0 !important; word-spacing: normal !important; font-variant-ligatures: normal !important; }
+          #isolated-receipt-wrapper { max-width: 740px; margin: 0 auto; background: #fff; }
+          @page { size: A4 portrait; margin: 10mm 10mm; }
         </style>
       </head>
       <body>
@@ -297,7 +298,7 @@ export function triggerReceiptDirectPrint(
   `);
   frameDoc.close();
 
-  setTimeout(() => {
+  const triggerPrintNow = () => {
     try {
       printFrame.contentWindow?.focus();
       printFrame.contentWindow?.print();
@@ -305,7 +306,17 @@ export function triggerReceiptDirectPrint(
       console.error('Frame print failed:', e);
       window.print();
     }
-  }, 350);
+  };
+
+  const frameFonts = printFrame.contentWindow?.document?.fonts;
+  if (frameFonts?.ready) {
+    Promise.race([
+      frameFonts.ready,
+      new Promise((resolve) => setTimeout(resolve, 1200))
+    ]).then(() => setTimeout(triggerPrintNow, 150));
+  } else {
+    setTimeout(triggerPrintNow, 500);
+  }
 }
 
 /**

@@ -4,7 +4,7 @@
 
 @theme {
   --font-serif: 'Playfair Display', 'Cinzel', Georgia, serif;
-  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', 'Noto Sans Kannada', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }
 
@@ -18,7 +18,7 @@
   }
 
   body {
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Noto Sans Kannada', system-ui, -apple-system, sans-serif;
     background-color: #FFFDF7;
     color: #1C1917;
   }
@@ -29,6 +29,14 @@
 
   .font-signature {
     font-family: 'Great Vibes', 'Alex Brush', 'Dancing Script', cursive;
+  }
+
+  .font-kannada {
+    font-family: 'Noto Sans Kannada', 'Nirmala UI', 'Tunga', system-ui, sans-serif;
+    letter-spacing: 0 !important;
+    word-spacing: normal !important;
+    font-variant-ligatures: normal;
+    font-feature-settings: "kern" 1, "liga" 1;
   }
 }
 

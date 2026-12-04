@@ -286,7 +286,13 @@ export async function generateSponsorReceiptPdf(
 ): Promise<Blob> {
   if ('fonts' in document) {
     try {
-      await document.fonts.ready;
+      await Promise.all([
+        document.fonts.ready,
+        document.fonts.load('500 12px "Noto Sans Kannada"'),
+        document.fonts.load('600 12px "Noto Sans Kannada"'),
+        document.fonts.load('700 14px "Noto Sans Kannada"'),
+        document.fonts.load('700 16px "Noto Sans Kannada"')
+      ]);
     } catch {
       // ignore
     }
@@ -303,6 +309,70 @@ export async function generateSponsorReceiptPdf(
       });
     })
   );
+
+  // Pre-render Kannada text nodes with native browser Canvas 2D HarfBuzz shaping
+  // so html2canvas never splits Kannada conjuncts (ottaksharas) or vowel signs (matras).
+  interface PreRenderedKannada {
+    dataUrl: string;
+    cssWidth: number;
+    cssHeight: number;
+  }
+  const kannadaSnapshots = new Map<number, PreRenderedKannada>();
+  const liveKannadaEls = Array.from(
+    element.querySelectorAll<HTMLElement>('[data-kannada-text="true"]')
+  );
+
+  liveKannadaEls.forEach((el, idx) => {
+    const rawText = (el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!rawText) return;
+
+    const cs = window.getComputedStyle(el);
+    const fontSize = parseFloat(cs.fontSize) || 12;
+    const fontWeight = cs.fontWeight || '600';
+    const color = cs.color || '#1C1917';
+    const fontSpec = `${fontWeight} ${fontSize}px "Noto Sans Kannada", "Nirmala UI", "Tunga", sans-serif`;
+
+    const measureCanvas = document.createElement('canvas');
+    const mCtx = measureCanvas.getContext('2d');
+    if (!mCtx) return;
+
+    mCtx.font = fontSpec;
+    const metrics = mCtx.measureText(rawText);
+    const leftBleed = metrics.actualBoundingBoxLeft > 0 ? metrics.actualBoundingBoxLeft : 0;
+    const rightExtent = metrics.actualBoundingBoxRight > 0 ? metrics.actualBoundingBoxRight : metrics.width;
+    const textWidth = Math.max(metrics.width, leftBleed + rightExtent);
+
+    // Only swap single-line strings that fit comfortably inside the 760px PDF frame
+    if (textWidth > 660) return;
+
+    const ascent = metrics.actualBoundingBoxAscent || fontSize * 0.85;
+    const descent = metrics.actualBoundingBoxDescent || fontSize * 0.45;
+    const padX = 2;
+    const padTop = Math.ceil(fontSize * 0.18);
+    const padBottom = Math.ceil(fontSize * 0.25);
+
+    const cssWidth = Math.ceil(textWidth + padX * 2);
+    const cssHeight = Math.ceil(ascent + descent + padTop + padBottom);
+    const dpr = 3;
+
+    const renderCanvas = document.createElement('canvas');
+    renderCanvas.width = cssWidth * dpr;
+    renderCanvas.height = cssHeight * dpr;
+    const rCtx = renderCanvas.getContext('2d');
+    if (!rCtx) return;
+
+    rCtx.scale(dpr, dpr);
+    rCtx.font = fontSpec;
+    rCtx.fillStyle = color;
+    rCtx.textBaseline = 'alphabetic';
+    rCtx.fillText(rawText, padX + leftBleed, padTop + ascent);
+
+    kannadaSnapshots.set(idx, {
+      dataUrl: renderCanvas.toDataURL('image/png'),
+      cssWidth,
+      cssHeight
+    });
+  });
 
   const setupClone = (clonedDoc: Document, clonedEl?: HTMLElement) => {
     const target = clonedEl || clonedDoc.getElementById('sponsor-receipt-print-target');
@@ -321,6 +391,29 @@ export async function generateSponsorReceiptPdf(
       target.style.backgroundColor = '#ffffff';
       target.style.boxShadow = 'none';
       target.style.borderRadius = '0px';
+
+      const clonedKannadaEls = Array.from(
+        target.querySelectorAll<HTMLElement>('[data-kannada-text="true"]')
+      );
+      clonedKannadaEls.forEach((el, idx) => {
+        el.style.letterSpacing = '0px';
+        el.style.wordSpacing = 'normal';
+        el.style.fontFamily = '"Noto Sans Kannada", "Nirmala UI", "Tunga", sans-serif';
+
+        const snap = kannadaSnapshots.get(idx);
+        if (snap) {
+          el.textContent = '';
+          const img = clonedDoc.createElement('img');
+          img.src = snap.dataUrl;
+          img.alt = '';
+          img.style.display = 'inline-block';
+          img.style.width = `${snap.cssWidth}px`;
+          img.style.height = `${snap.cssHeight}px`;
+          img.style.maxWidth = '100%';
+          img.style.verticalAlign = 'middle';
+          el.appendChild(img);
+        }
+      });
     }
   };
 

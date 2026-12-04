@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   Download,
-  Printer,
   Copy,
   Check,
   Plus,
@@ -37,7 +36,6 @@ import {
 } from '../utils/sponsorReceiptUtils';
 import { compressImageFile } from '../utils/dataUtils';
 import { fmt, fmtDate, numWords, today } from '../utils/helpers';
-import { triggerReceiptDirectPrint } from '../utils/pdfGenerator';
 
 interface SponsorReceiptGeneratorViewProps {
   onNavigateHome: () => void;
@@ -349,23 +347,10 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
       showToast(`PDF receipt downloaded: ${filename}`);
     } catch (err) {
       console.error('Failed to generate sponsor PDF:', err);
-      showToast('PDF export encountered an error. Please try Print Receipt instead.', 'error');
+      showToast('PDF export encountered an error. Please try again.', 'error');
     } finally {
       setIsGeneratingPdf(false);
     }
-  };
-
-  const handlePrintReceipt = () => {
-    if (!receiptRef.current) return;
-    if (sponsorName.trim()) {
-      persistCurrentEntry();
-    }
-    const title = buildSponsorPdfFilename(
-      activeEvent.eventNameEn,
-      sponsorName.trim() || 'Sponsor',
-      receiptNo
-    ).replace(/\.pdf$/i, '');
-    triggerReceiptDirectPrint(receiptRef.current, title);
   };
 
   const handleResetForNextSponsor = () => {
@@ -503,13 +488,6 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
             </button>
             <button
               type="button"
-              onClick={handlePrintReceipt}
-              className="hover:text-[#991B1B] dark:hover:text-amber-400 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Print View
-            </button>
-            <button
-              type="button"
               onClick={handleDownloadSummaryReport}
               className="hover:text-[#991B1B] dark:hover:text-amber-400 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
@@ -589,14 +567,6 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Home</span>
-              </button>
-              <button
-                type="button"
-                onClick={handlePrintReceipt}
-                className="flex-1 px-3 py-2 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>Print</span>
               </button>
             </div>
           </div>
@@ -984,14 +954,6 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
                       <Download className="w-4 h-4" />
                     )}
                     <span>{isGeneratingPdf ? 'Generating PDF...' : 'Generate PDF Receipt'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handlePrintReceipt}
-                    className="px-4 py-2.5 rounded-lg border border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-800 dark:text-stone-200 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                  >
-                    <Printer className="w-4 h-4" />
-                    <span>Print</span>
                   </button>
                 </div>
               </section>
@@ -1468,10 +1430,18 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
 
                       {/* Permanent Balaga Center Wordmark & Address */}
                       <div className="flex-1 text-center space-y-0.5 min-w-0">
-                        <p className="text-[11px] font-semibold tracking-wide text-[#B45309]">
+                        <p
+                          lang="kn"
+                          data-kannada-text="true"
+                          className="font-kannada text-[11.5px] font-semibold tracking-normal leading-relaxed text-[#B45309]"
+                        >
                           {BALAGA_PERMANENT_DETAILS.mottoKn}
                         </p>
-                        <p className="text-xs sm:text-[13.5px] font-bold text-[#991B1B] tracking-normal">
+                        <p
+                          lang="kn"
+                          data-kannada-text="true"
+                          className="font-kannada text-xs sm:text-[13.5px] font-bold tracking-normal leading-relaxed text-[#991B1B]"
+                        >
                           {BALAGA_PERMANENT_DETAILS.nameKn}
                         </p>
                         <h2 className="text-lg sm:text-[21px] font-serif font-black text-[#1C1917] tracking-tight leading-tight">
@@ -1508,7 +1478,11 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
                       <h3 className="text-lg sm:text-[19px] font-serif font-bold text-stone-900 leading-snug">
                         {activeEvent.eventNameEn}
                         {activeEvent.eventNameKn ? (
-                          <span className="block sm:inline sm:ml-2 text-sm sm:text-[15px] font-semibold text-[#991B1B]">
+                          <span
+                            lang="kn"
+                            data-kannada-text="true"
+                            className="font-kannada block sm:inline sm:ml-2 text-sm sm:text-[15px] font-semibold tracking-normal leading-relaxed text-[#991B1B]"
+                          >
                             ({activeEvent.eventNameKn})
                           </span>
                         ) : null}
@@ -1636,11 +1610,22 @@ export const SponsorReceiptGeneratorView: React.FC<SponsorReceiptGeneratorViewPr
                     {/* Permanent Bottom Ceremonial Line */}
                     <div className="pt-2.5 border-t border-stone-200 space-y-1">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-stone-600">
-                        <span className="font-semibold text-[#991B1B]">
+                        <span
+                          lang="kn"
+                          data-kannada-text="true"
+                          className="font-kannada font-semibold tracking-normal text-[#991B1B]"
+                        >
                           {BALAGA_PERMANENT_DETAILS.nameKn} · {BALAGA_PERMANENT_DETAILS.establishedKn}
                         </span>
-                        <span>
-                          {BALAGA_PERMANENT_DETAILS.email} · {BALAGA_PERMANENT_DETAILS.mottoKn}
+                        <span className="inline-flex items-center gap-1">
+                          <span>{BALAGA_PERMANENT_DETAILS.email} ·</span>
+                          <span
+                            lang="kn"
+                            data-kannada-text="true"
+                            className="font-kannada tracking-normal"
+                          >
+                            {BALAGA_PERMANENT_DETAILS.mottoKn}
+                          </span>
                         </span>
                       </div>
                       <p className="text-center text-[10.5px] italic text-stone-500 pt-0.5">
